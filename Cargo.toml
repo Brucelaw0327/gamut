@@ -158,6 +158,20 @@ tiff = "0.11.3"
 ultrahdr-rs = "0.3.5"
 wgpu = "30.0.1"
 winit = "0.30.13"
+# HEIF, through the system `libheif` — see `decode/heif/libheif.rs`. On a Mac
+# this is the local build made by `bin/macos-deps`, statically linked by
+# `build.rs`; it replaces ImageIO there as well, whose VideoToolbox tile
+# decode stalls for seconds on this machine.
+# `v1_23` to match the security-limits struct of the libheif this links
+# against. `SecurityLimits::new()` copies the C library's global limits, which
+# carry that library's own `version` field (4 for libheif 1.23); a binding
+# older than the library then hands that version-4 struct back to
+# `heif_context_set_security_limits`, which reads the version-3/4 fields from
+# past the end of the shorter Rust struct — an out-of-bounds read across FFI.
+# The binding must therefore be at least as new as the library: an older
+# library than the binding fails cleanly at build time via `system-deps`,
+# which is the safe direction to err in.
+libheif-rs = { version = "3.0.0", default-features = false, features = ["v1_23"] }
 # What only a Linux desktop has to be spoken to through: its compositor, its
 # clipboard, and fontconfig.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -180,22 +194,6 @@ wayland-protocols = { version = "0.32.13", features = ["client", "staging", "uns
 # This speaks that protocol directly rather than shelling out to `wl-copy`,
 # which would be a runtime dependency on a package the user may not have.
 wl-clipboard-rs = "0.9.4"
-
-# HEIF everywhere but a Mac.
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-# HEIF, through the system `libheif` — see `decode/heif/libheif.rs`. A Mac
-# reads HEIF through ImageIO instead and builds this for its tests alone,
-# which hold the two readers to each other.
-# `v1_23` to match the security-limits struct of the libheif this links
-# against. `SecurityLimits::new()` copies the C library's global limits, which
-# carry that library's own `version` field (4 for libheif 1.23); a binding
-# older than the library then hands that version-4 struct back to
-# `heif_context_set_security_limits`, which reads the version-3/4 fields from
-# past the end of the shorter Rust struct — an out-of-bounds read across FFI.
-# The binding must therefore be at least as new as the library: an older
-# library than the binding fails cleanly at build time via `system-deps`,
-# which is the safe direction to err in.
-libheif-rs = { version = "3.0.0", default-features = false, features = ["v1_23"] }
 
 # And what a Mac is spoken to through: its own frameworks, by their
 # Objective-C interfaces. The same family of bindings wgpu already links for
@@ -236,10 +234,5 @@ egui = { version = "0.36.2", default-features = false, features = ["default_font
 # skipped (image-rs/image-tiff#395, image-rs/weezl#68). `tiff-lzw-padded.tif`
 # fails without it. Remove `vendor/tiff` and this once a `tiff` release
 # depends on weezl 0.2.
-# The Mac's HEIF reader is held to `libheif`'s in `decode/heif/imageio.rs`,
-# so its tests link the library its builds leave out.
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-libheif-rs = { version = "3.0.0", default-features = false, features = ["v1_23"] }
-
 [patch.crates-io]
 tiff = { path = "vendor/tiff" }

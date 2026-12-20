@@ -2,13 +2,13 @@
 //! rest of what the platform's reader can open.
 //!
 //! There is no usable pure-Rust HEVC decoder, so the pixels come from the
-//! platform: the system `libheif` everywhere but the Mac (`libheif.rs`), and
-//! on a Mac the system's own ImageIO (`macos.rs`), which decodes with
-//! Apple's codecs and leaves nothing to bundle. Both hand back the same
-//! [`DecodedImage`](crate::image::DecodedImage) — the picture upright, at
-//! its own depth and channels, in the color space the file states — and
-//! `imageio`'s tests hold the two to each other over the fixtures and any
-//! real files named to them.
+//! system `libheif` (`libheif.rs`) on every platform. On a Mac the local
+//! build made by `bin/macos-deps` is linked statically; Apple's ImageIO
+//! reader (`macos.rs`) is kept for the tests that hold the two to each
+//! other over the fixtures and any real files named to them. Both hand
+//! back the same [`DecodedImage`](crate::image::DecodedImage) — the picture
+//! upright, at its own depth and channels, in the color space the file
+//! states.
 //!
 //! A HEIF file states its color space in CICP codes (H.273) rather than by
 //! convention, so unlike PNG or TIFF the decoder is *told* the transfer
@@ -35,16 +35,12 @@ mod apple;
 #[cfg(all(test, target_os = "macos"))]
 mod imageio;
 mod items;
-#[cfg(any(not(target_os = "macos"), test))]
 mod libheif;
-#[cfg(target_os = "macos")]
+#[cfg(all(test, target_os = "macos"))]
 mod macos;
 mod tmap;
 
-#[cfg(not(target_os = "macos"))]
 pub use libheif::Heif;
-#[cfg(target_os = "macos")]
-pub use macos::Heif;
 
 /// The pixel-count ceiling, on the same reasoning as `MAX_DECODED_BYTES`:
 /// `max_texture_dimension_2d` is 32768 on current hardware, so anything past

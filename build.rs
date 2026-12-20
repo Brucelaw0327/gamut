@@ -66,6 +66,46 @@ fn main() {
     if prefix.is_some() {
         println!("cargo:rustc-link-lib=z");
     }
+    // The Mac used to read HEIF through ImageIO and needed no library for
+    // it. It now links the same `libheif` as every other platform — built
+    // into the prefix by `bin/macos-deps`, so the bundle still carries no
+    // dylibs. The binding in `libheif-rs` is compiled for `v1_23`, which
+    // reads the security-limits struct that arrived in libheif 1.23; a
+    // library older than that would be an out-of-bounds read across FFI,
+    // so refuse it here rather than at run time.
+    if mac {
+        println!("cargo:rerun-if-env-changed=GAMUT_LIBHEIF_PREFIX");
+        let heif_prefix = std::env::var_os("GAMUT_LIBHEIF_PREFIX")
+            .map(std::path::PathBuf::from)
+            .or_else(|| prefix.clone());
+        if let Some(prefix) = &heif_prefix {
+            // SAFETY: a build script is one thread, and nothing else reads
+            // the environment while it is set.
+            unsafe { std::env::set_var("PKG_CONFIG_LIBDIR", prefix.join("lib/pkgconfig")) };
+        }
+        let heif = pkg_config::Config::new()
+            .atleast_version("1.23")
+            .statik(heif_prefix.is_some())
+            .cargo_metadata(false)
+            .probe("libheif")
+            .expect("libheif 1.23 or newer, found through pkg-config as libheif");
+        for path in &heif.link_paths {
+            println!("cargo:rustc-link-search=native={}", path.display());
+        }
+        for name in &heif.libs {
+            let archive = heif_prefix.is_some()
+                && heif
+                    .link_paths
+                    .iter()
+                    .any(|path| path.join(format!("lib{name}.a")).exists());
+            if archive {
+                println!("cargo:rustc-link-lib=static={name}");
+            } else {
+                println!("cargo:rustc-link-lib={name}");
+            }
+        }
+    }
+
     println!("cargo:rerun-if-changed=src/image/decode/raw/shim.c");
     cc::Build::new()
         .file("src/image/decode/raw/shim.c")

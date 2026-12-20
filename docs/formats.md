@@ -406,10 +406,13 @@ upsample it.
 ## HEIF
 
 Not pure Rust, because there is no usable pure-Rust HEVC decoder to bind to
-instead, and read through a different library on each platform:
-`decode/heif/libheif.rs` everywhere but the Mac, `decode/heif/macos.rs` on a
-Mac. Both get AVIF along with HEIC, since the two differ only in the codec
-inside the same container, and both hand back the same `DecodedImage`.
+instead, and read through `decode/heif/libheif.rs` on every platform: the
+system library elsewhere, and on a Mac the static one `bin/macos-deps`
+builds, which avoids the seconds ImageIO's VideoToolbox tile decode takes
+there. `decode/heif/macos.rs` remains in the tests alone, holding ImageIO's
+reading of each file to libheif's. Both get AVIF along with HEIC, since the
+two differ only in the codec inside the same container, and both hand back
+the same `DecodedImage`.
 
 What neither library says is read from the file's own item tables by
 `decode/heif/items.rs`, which walks `meta`: the ISO 21496-1 `tmap` item

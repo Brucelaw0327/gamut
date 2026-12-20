@@ -68,6 +68,7 @@ echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || {
 
 # A bundle for another Mac carries everything it runs on: anything the
 # binary links from outside /usr/lib and /System would be missing there.
+PREFIX=${GAMUT_LIBRAW_PREFIX:-$ROOT/target/macos-deps}
 if [ -n "$IDENTITY" ]; then
     foreign=$(otool -L "$BINARY" | tail -n +2 | awk '{ print $1 }' |
         grep -v -e '^/usr/lib/' -e '^/System/' || true)
@@ -77,7 +78,6 @@ if [ -n "$IDENTITY" ]; then
         echo "build it with GAMUT_LIBRAW_PREFIX set; see bin/macos-deps" >&2
         exit 1
     }
-    PREFIX=${GAMUT_LIBRAW_PREFIX:-$ROOT/target/macos-deps}
     [ -d "$PREFIX/share/licenses" ] || {
         echo "$PREFIX/share/licenses holds no license texts; run bin/macos-deps" >&2
         exit 1
@@ -149,7 +149,9 @@ cp "$ROOT/packaging/completions/gamut.bash" "$ROOT/packaging/completions/_gamut"
 mkdir -p "$RES/licenses"
 cp "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/THIRD-PARTY-NOTICES" \
     "$RES/licenses/"
-if [ -n "$IDENTITY" ]; then
+# A dev bundle built against the local prefix links the same C libraries,
+# so it carries the same notices; a Homebrew build has no such prefix.
+if [ -d "$PREFIX/share/licenses" ]; then
     cp -R "$PREFIX/share/licenses/." "$RES/licenses/"
 fi
 

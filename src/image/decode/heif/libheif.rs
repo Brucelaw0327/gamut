@@ -1,7 +1,7 @@
-//! HEIF through `libheif`, on every platform but the Mac: the system's
-//! library and whichever codec plugins it was built with. On a Mac it is
-//! built for the tests alone, which hold ImageIO's reading of every file
-//! to this one's — see `decode/heif/imageio.rs`.
+//! HEIF through `libheif`, on every platform: the system's library, or on
+//! a Mac the local static build made by `bin/macos-deps`. There the tests
+//! hold ImageIO's reading of every file to this one's — see
+//! `decode/heif/imageio.rs`.
 //!
 //! What is left to do here is the part `libheif` deliberately does not do:
 //! say what the numbers mean, from the CICP codes or the profile the file

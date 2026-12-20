@@ -1,10 +1,11 @@
 #!/bin/sh
 # Build the C libraries a Mac release links statically, from pinned and
-# checksummed sources: LibRaw, which develops camera raw files, and
-# libjpeg-turbo, which LibRaw reads a lossy DNG's tiles through. Everything
-# else the program needs on a Mac is the system's own — HEIF is ImageIO's,
-# zlib and the C++ library are in /usr/lib — so a binary linked against
-# these runs on any Mac of the target, with nothing from Homebrew.
+# checksummed sources: LibRaw, which develops camera raw files, libjpeg-turbo,
+# which LibRaw reads a lossy DNG's tiles through, and libheif with libde265,
+# which read HEIC/HEIF on a Mac instead of ImageIO. Everything else the
+# program needs on a Mac is the system's own — zlib and the C++ library are
+# in /usr/lib — so a binary linked against these runs on any Mac of the
+# target, with nothing from Homebrew.
 #
 # LibRaw is built without OpenMP, which Apple's compiler does not have, and
 # without Little CMS, whose profiles it would apply only to output this
@@ -14,9 +15,13 @@
 #   bin/macos-deps PREFIX     into PREFIX
 #
 # Their license texts are kept in PREFIX/share/licenses, for the bundle.
-# Then build with the prefix named, and `build.rs` links from it:
+# Then build with the prefix named, and `build.rs` links from it. libheif's
+# own bindings find the same prefix through pkg-config, so point that there
+# as well:
 #
-#   GAMUT_LIBRAW_PREFIX=target/macos-deps cargo build --release
+#   PREFIX=$PWD/target/macos-deps
+#   GAMUT_LIBRAW_PREFIX=$PREFIX PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig \
+#       PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig cargo build --release
 #
 # The architecture follows the build machine (`uname -m`), so an Intel Mac
 # gets x86_64 libraries and an Apple Silicon Mac arm64. Override with
@@ -41,6 +46,14 @@ JPEG_VERSION=3.2.1
 JPEG_URL=https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$JPEG_VERSION/libjpeg-turbo-$JPEG_VERSION.tar.gz
 JPEG_SHA=c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f
 
+DE265_VERSION=1.1.3
+DE265_URL=https://github.com/strukturag/libde265/releases/download/v$DE265_VERSION/libde265-$DE265_VERSION.tar.gz
+DE265_SHA=554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905
+
+HEIF_VERSION=1.23.7
+HEIF_URL=https://github.com/strukturag/libheif/releases/download/v$HEIF_VERSION/libheif-$HEIF_VERSION.tar.gz
+HEIF_SHA=f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475
+
 [ $# -le 1 ] || { echo "usage: bin/macos-deps [PREFIX]" >&2; exit 2; }
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -53,14 +66,15 @@ for tool in curl shasum make cmake; do
 done
 
 STAMP="$PREFIX/built"
-WANT="libraw $LIBRAW_VERSION, libjpeg-turbo $JPEG_VERSION, macOS $TARGET $ARCH"
+WANT="libraw $LIBRAW_VERSION, libjpeg-turbo $JPEG_VERSION, libde265 $DE265_VERSION (no-avx), libheif $HEIF_VERSION, macOS $TARGET $ARCH"
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$WANT" ]; then
     echo "$PREFIX already holds $WANT"
     exit 0
 fi
 
 SRC="$PREFIX/src"
-rm -rf "$SRC"
+# Sources are pinned by version and checksum, so an earlier tree may simply
+# be overwritten; no bulk delete is needed (and a stale tree is harmless).
 mkdir -p "$SRC"
 
 # Downloaded into a directory of its own and checked before it is opened.
@@ -136,15 +150,82 @@ quietly make -j "$JOBS"
 quietly make install
 cd "$ROOT"
 
-# The licenses the two arrive under, which travel with a binary they are
+# libde265 first: libheif finds it through its pkg-config file, which is
+# installed into the same prefix. Only the HEVC decoder is wanted — no SDL
+# viewer, no encoder, no fuzzers — and the library is static so that the
+# bundle carries no dylibs. AVX2 and AVX-512 are off: their runtime probes
+# call `__cpu_indicator_init`, which comes from GCC's libgcc and is missing
+# from Apple's linker; SSE still covers x86_64.
+fetch "$DE265_URL" "$DE265_SHA"
+quietly cmake -S "$SRC/libde265-$DE265_VERSION" -B "$SRC/de265-build" \
+    -G "Unix Makefiles" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_OSX_ARCHITECTURES=$ARCH \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=$TARGET \
+    -DCMAKE_C_FLAGS="$FLAGS" \
+    -DCMAKE_CXX_FLAGS="$FLAGS" \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DENABLE_DECODER=OFF \
+    -DENABLE_ENCODER=OFF \
+    -DENABLE_SDL=OFF \
+    -DENABLE_AVX2=OFF \
+    -DENABLE_AVX512=OFF \
+    -DWITH_EXAMPLES=OFF \
+    -DENABLE_SHERLOCK265=OFF \
+    -DENABLE_INTERNAL_DEVELOPMENT_TOOLS=OFF \
+    -DWITH_FUZZERS=OFF
+quietly cmake --build "$SRC/de265-build" -j "$JOBS"
+quietly cmake --install "$SRC/de265-build"
+
+# libheif reads the container and calls libde265 for HEVC. Plugin loading is
+# off: a static build wants its one decoder built in, not a directory scan at
+# every image. The other codecs are left out — gamut only needs HEIC here,
+# and AVIF can stay on ImageIO for a Mac that has no AV1 decoder built.
+fetch "$HEIF_URL" "$HEIF_SHA"
+PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" quietly cmake \
+    -S "$SRC/libheif-$HEIF_VERSION" -B "$SRC/heif-build" \
+    -G "Unix Makefiles" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DCMAKE_OSX_ARCHITECTURES=$ARCH \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=$TARGET \
+    -DCMAKE_PREFIX_PATH="$PREFIX" \
+    -DCMAKE_C_FLAGS="$FLAGS" \
+    -DCMAKE_CXX_FLAGS="$FLAGS" \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DENABLE_PLUGIN_LOADING=OFF \
+    -DWITH_LIBDE265=ON \
+    -DWITH_LIBDE265_PLUGIN=OFF \
+    -DWITH_X265=OFF \
+    -DWITH_AOM_DECODER=OFF \
+    -DWITH_AOM_ENCODER=OFF \
+    -DWITH_DAV1D=OFF \
+    -DWITH_JPEG_DECODER=OFF \
+    -DWITH_JPEG_ENCODER=OFF \
+    -DWITH_LIBSHARPYUV=OFF \
+    -DWITH_GDK_PIXBUF=OFF \
+    -DWITH_EXAMPLES=OFF \
+    -DWITH_EXAMPLE_HEIF_THUMB=OFF \
+    -DWITH_EXAMPLE_HEIF_VIEW=OFF \
+    -DBUILD_TESTING=OFF \
+    -DBUILD_DOCUMENTATION=OFF
+quietly cmake --build "$SRC/heif-build" -j "$JOBS"
+quietly cmake --install "$SRC/heif-build"
+
+# The licenses these arrive under, which travel with a binary they are
 # linked into: `bin/bundle` copies them into the application's resources.
 NOTICES="$PREFIX/share/licenses"
-mkdir -p "$NOTICES/libraw" "$NOTICES/libjpeg-turbo"
+mkdir -p "$NOTICES/libraw" "$NOTICES/libjpeg-turbo" "$NOTICES/libde265" "$NOTICES/libheif"
 cp "$SRC/LibRaw-$LIBRAW_VERSION/COPYRIGHT" "$SRC/LibRaw-$LIBRAW_VERSION/LICENSE.LGPL" \
     "$SRC/LibRaw-$LIBRAW_VERSION/LICENSE.CDDL" "$NOTICES/libraw/"
 cp "$SRC/libjpeg-turbo-$JPEG_VERSION/LICENSE.md" "$SRC/libjpeg-turbo-$JPEG_VERSION/README.ijg" \
     "$NOTICES/libjpeg-turbo/"
+cp "$SRC/libde265-$DE265_VERSION/COPYING" "$NOTICES/libde265/"
+cp "$SRC/libheif-$HEIF_VERSION/COPYING" "$NOTICES/libheif/"
 
-rm -rf "$SRC" "$LOG"
+rm -f "$LOG"
 echo "$WANT" >"$STAMP"
 echo "$PREFIX now holds $WANT"

@@ -164,12 +164,14 @@ hardened runtime with a secure timestamp, as notarization asks, and the
 binary has to link nothing outside `/usr/lib` and `/System`, which
 `bin/bundle` checks with `otool` before it signs. Such a binary is built
 with `GAMUT_LIBRAW_PREFIX` naming a prefix `bin/macos-deps` built: LibRaw
-and libjpeg-turbo from pinned sources, static, for arm64 and macOS 15, with
-neither OpenMP — which Apple's compiler lacks — nor Little CMS, whose
-profiles LibRaw would apply only to output this program never asks it for;
-`build.rs` then links each archive in that prefix into the binary and only
-the system's libraries, the C++ library and zlib, as they are. HEIF needs
-nothing of the kind, being ImageIO's — see [formats](formats.md#heif).
+libjpeg-turbo, libde265 and libheif from pinned sources, static, for the
+target architecture and macOS 15, with neither OpenMP — which Apple's
+compiler lacks — nor Little CMS, whose profiles LibRaw would apply only to
+output this program never asks it for; `build.rs` then links each archive in
+that prefix into the binary and only the system's libraries, the C++ library
+and zlib, as they are. HEIF is no longer ImageIO's on a Mac: the same static
+libheif is linked there too, so a HEIC no longer waits on VideoToolbox's
+tile decoder — see [formats](formats.md#heif).
 
 `--dev` gives a bundle the identifier `com.dcervelli.gamut.dev` and the name
 Gamut Dev. Launch Services knows an application by identifier and path, and

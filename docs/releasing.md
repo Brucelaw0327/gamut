@@ -168,7 +168,9 @@ keychain profile by `xcrun notarytool store-credentials`:
 
 ```sh
 bin/macos-deps
-MACOSX_DEPLOYMENT_TARGET=15.0 GAMUT_LIBRAW_PREFIX=$PWD/target/macos-deps \
+PREFIX=$PWD/target/macos-deps
+MACOSX_DEPLOYMENT_TARGET=15.0 GAMUT_LIBRAW_PREFIX=$PREFIX \
+    PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig \
     cargo build --release
 bin/bundle --sign "Developer ID Application: Daniel Cervelli (7732KLZN92)" \
     target/release/gamut dist
