@@ -18,13 +18,20 @@
 #
 #   GAMUT_LIBRAW_PREFIX=target/macos-deps cargo build --release
 #
+# The architecture follows the build machine (`uname -m`), so an Intel Mac
+# gets x86_64 libraries and an Apple Silicon Mac arm64. Override with
+# GAMUT_MACOS_ARCH and GAMUT_MACOS_TARGET when cross-compiling. The stamp
+# records both, so changing either rebuilds the prefix.
+#
 # Needs curl, shasum, make and cmake. A prefix already built from these
 # same versions is left as it is.
 
 set -eu
 
-TARGET=15.0
-ARCH=arm64
+TARGET=${GAMUT_MACOS_TARGET:-15.0}
+# The architecture of the machine doing the build, unless one is asked for.
+# Upstream releases are arm64; building locally on an Intel Mac needs x86_64.
+ARCH=${GAMUT_MACOS_ARCH:-$(uname -m)}
 
 LIBRAW_VERSION=0.22.3
 LIBRAW_URL=https://www.libraw.org/data/LibRaw-$LIBRAW_VERSION.tar.gz
@@ -59,7 +66,15 @@ mkdir -p "$SRC"
 # Downloaded into a directory of its own and checked before it is opened.
 fetch() {
     url=$1 sha=$2 out=$SRC/$(basename "$1")
-    curl -fsSL --retry 3 -o "$out" "$url"
+    # Reuse a matching cache if one is supplied, so a flaky network cannot
+    # stall a local build; otherwise download over HTTP/1.1 (HTTP/2 has been
+    # seen to fail with framing errors on some connections).
+    cache=${GAMUT_DEPS_CACHE:-}/$(basename "$1")
+    if [ -f "$cache" ] && [ "${GAMUT_DEPS_CACHE:-}" != "" ]; then
+        cp "$cache" "$out"
+    else
+        curl --http1.1 -fsSL --retry 3 -o "$out" "$url"
+    fi
     have=$(shasum -a 256 "$out" | cut -d' ' -f1)
     [ "$have" = "$sha" ] || {
         echo "$url: sha256 $have, expected $sha" >&2
