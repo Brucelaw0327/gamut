@@ -383,7 +383,10 @@ fn glided(ui: &egui::Ui, id: egui::Id, target: f32) -> f32 {
     };
     ctx.data_mut(|data| data.insert_temp(id, glide));
     let shown = glide.at(now);
-    if shown != glide.to {
+    // Ask for the next frame while the glide is still running. Comparing
+    // `shown` to `to` instead would keep asking for ever: at the end of the
+    // easing `from + (to - from)` can land one ULP away from `to` in floats.
+    if now < glide.start + RULE_GLIDE {
         ctx.request_repaint();
     }
     shown
