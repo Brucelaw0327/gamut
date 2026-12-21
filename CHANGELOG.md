@@ -4,6 +4,34 @@ Notable changes to `gamut` as maintained overly verbosely by AI. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.15.0 - 2026-12-21
+
+### Added
+
+- The Mac build can be made on an Intel Mac as well as an Apple Silicon
+  one: `bin/macos-deps` builds its static libraries for the architecture
+  of the machine doing the build, and the bundle packs them for it.
+- On a Mac, HEIF (HEIC) and AVIF are read through libheif like on every
+  other platform, its HEVC and AV1 plugins (libde265, dav1d) built into the
+  dependencies, instead of ImageIO. Opening a 2713×1441 HEIC takes about
+  0.1 s, where ImageIO could take seconds waiting on VideoToolbox's tile
+  decode. The ImageIO reader stays in the tests as the reference libheif
+  is held to.
+
+### Fixed
+
+- A window in the foreground no longer keeps the GPU at 100%. The
+  composite pass's checkerboard walked its three regions through a loop
+  indexing the uniform array with a variable; on the Vulkan/Metal stack
+  of the machine this was found on, that compiled into a shader costing
+  about a second of GPU time per frame, and could fault the GPU channel.
+  Checking the three regions by constant index brings a frame under a
+  millisecond.
+- After the histogram's pointer rule finished gliding it kept asking for
+  repaints for ever: the glide compared its position with its target for
+  equality, and at the end of the ease the two can differ by one ULP. It
+  now asks for the next frame by the glide's end time instead.
+
 ## 0.14.2 - 2026-12-13
 
 ### Fixed
