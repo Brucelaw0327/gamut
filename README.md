@@ -59,7 +59,15 @@ Folders still open in your file manager; `gamut <folder>` from a terminal views 
 
 ### macOS
 
-A gamut build is packaged for Homebrew.
+Prebuilt packages are attached to the [releases](https://github.com/Brucelaw0327/gamut/releases).
+
+**Intel (x86_64):** download `Gamut-<version>-x86_64.dmg`, open it, and drag `Gamut.app` to Applications. This build is ad-hoc signed but not notarized, so macOS may refuse to open it the first time. If that happens, use **System Settings → Privacy & Security → Open Anyway**, or clear the quarantine attribute:
+
+```sh
+xattr -d com.apple.quarantine /Applications/Gamut.app
+```
+
+**Apple Silicon (arm64):** gamut is packaged for Homebrew.
 
 ```sh
 brew install --cask Brucelaw0327/gamut/gamut
