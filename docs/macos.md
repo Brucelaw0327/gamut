@@ -164,7 +164,7 @@ hardened runtime with a secure timestamp, as notarization asks, and the
 binary has to link nothing outside `/usr/lib` and `/System`, which
 `bin/bundle` checks with `otool` before it signs. Such a binary is built
 with `GAMUT_LIBRAW_PREFIX` naming a prefix `bin/macos-deps` built: LibRaw
-libjpeg-turbo, libde265 and libheif from pinned sources, static, for the
+libjpeg-turbo, libde265, dav1d and libheif from pinned sources, static, for the
 target architecture and macOS 15, with neither OpenMP — which Apple's
 compiler lacks — nor Little CMS, whose profiles LibRaw would apply only to
 output this program never asks it for; `build.rs` then links each archive in

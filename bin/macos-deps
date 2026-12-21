@@ -54,6 +54,10 @@ HEIF_VERSION=1.23.7
 HEIF_URL=https://github.com/strukturag/libheif/releases/download/v$HEIF_VERSION/libheif-$HEIF_VERSION.tar.gz
 HEIF_SHA=f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475
 
+DAV1D_VERSION=1.5.0
+DAV1D_URL=https://code.videolan.org/videolan/dav1d/-/archive/$DAV1D_VERSION/dav1d-$DAV1D_VERSION.tar.gz
+DAV1D_SHA=78b15d9954b513ea92d27f39362535ded2243e1b0924fde39f37a31ebed5f76b
+
 [ $# -le 1 ] || { echo "usage: bin/macos-deps [PREFIX]" >&2; exit 2; }
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -61,12 +65,12 @@ PREFIX=${1:-$ROOT/target/macos-deps}
 mkdir -p "$PREFIX"
 PREFIX=$(cd "$PREFIX" && pwd)
 
-for tool in curl shasum make cmake; do
+for tool in curl shasum make cmake meson ninja; do
     command -v "$tool" >/dev/null || { echo "$tool is not installed" >&2; exit 1; }
 done
 
 STAMP="$PREFIX/built"
-WANT="libraw $LIBRAW_VERSION, libjpeg-turbo $JPEG_VERSION, libde265 $DE265_VERSION (no-avx), libheif $HEIF_VERSION, macOS $TARGET $ARCH"
+WANT="libraw $LIBRAW_VERSION, libjpeg-turbo $JPEG_VERSION, libde265 $DE265_VERSION (no-avx), dav1d $DAV1D_VERSION (no-asm), libheif $HEIF_VERSION, macOS $TARGET $ARCH"
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$WANT" ]; then
     echo "$PREFIX already holds $WANT"
     exit 0
@@ -179,6 +183,35 @@ quietly cmake -S "$SRC/libde265-$DE265_VERSION" -B "$SRC/de265-build" \
 quietly cmake --build "$SRC/de265-build" -j "$JOBS"
 quietly cmake --install "$SRC/de265-build"
 
+# dav1d decodes the AV1 inside AVIF. It is built with meson, without its
+# assembly (that wants nasm, which no Mac has), with no tools and no tests:
+# only the static library is wanted. It installs no pkg-config file of its
+# own, and libheif's CMake looks for one, so one is written here.
+fetch "$DAV1D_URL" "$DAV1D_SHA"
+CFLAGS="$FLAGS" LDFLAGS="-arch $ARCH -mmacosx-version-min=$TARGET" \
+    quietly meson setup "$SRC/dav1d-build" "$SRC/dav1d-$DAV1D_VERSION" \
+    --buildtype=release \
+    --default-library=static \
+    --prefix="$PREFIX" \
+    -Denable_asm=false \
+    -Denable_tools=false \
+    -Denable_tests=false \
+    -Denable_examples=false \
+    -Denable_docs=false
+quietly meson compile -C "$SRC/dav1d-build" -j "$JOBS"
+quietly meson install -C "$SRC/dav1d-build"
+cat >"$PREFIX/lib/pkgconfig/dav1d.pc" <<EOF
+prefix=$PREFIX
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: dav1d
+Description: AV1 decoder
+Version: $DAV1D_VERSION
+Libs: -L\${libdir} -ldav1d
+Cflags: -I\${includedir}
+EOF
+
 # libheif reads the container and calls libde265 for HEVC. Plugin loading is
 # off: a static build wants its one decoder built in, not a directory scan at
 # every image. The other codecs are left out — gamut only needs HEIC here,
@@ -202,7 +235,7 @@ PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" quietly cmake \
     -DWITH_X265=OFF \
     -DWITH_AOM_DECODER=OFF \
     -DWITH_AOM_ENCODER=OFF \
-    -DWITH_DAV1D=OFF \
+    -DWITH_DAV1D=ON \
     -DWITH_JPEG_DECODER=OFF \
     -DWITH_JPEG_ENCODER=OFF \
     -DWITH_LIBSHARPYUV=OFF \
@@ -218,12 +251,13 @@ quietly cmake --install "$SRC/heif-build"
 # The licenses these arrive under, which travel with a binary they are
 # linked into: `bin/bundle` copies them into the application's resources.
 NOTICES="$PREFIX/share/licenses"
-mkdir -p "$NOTICES/libraw" "$NOTICES/libjpeg-turbo" "$NOTICES/libde265" "$NOTICES/libheif"
+mkdir -p "$NOTICES/libraw" "$NOTICES/libjpeg-turbo" "$NOTICES/libde265" "$NOTICES/dav1d" "$NOTICES/libheif"
 cp "$SRC/LibRaw-$LIBRAW_VERSION/COPYRIGHT" "$SRC/LibRaw-$LIBRAW_VERSION/LICENSE.LGPL" \
     "$SRC/LibRaw-$LIBRAW_VERSION/LICENSE.CDDL" "$NOTICES/libraw/"
 cp "$SRC/libjpeg-turbo-$JPEG_VERSION/LICENSE.md" "$SRC/libjpeg-turbo-$JPEG_VERSION/README.ijg" \
     "$NOTICES/libjpeg-turbo/"
 cp "$SRC/libde265-$DE265_VERSION/COPYING" "$NOTICES/libde265/"
+cp "$SRC/dav1d-$DAV1D_VERSION/COPYING" "$NOTICES/dav1d/"
 cp "$SRC/libheif-$HEIF_VERSION/COPYING" "$NOTICES/libheif/"
 
 rm -f "$LOG"
