@@ -10,10 +10,10 @@ cask "gamut" do
   version "0.14.2"
   sha256 "8b73ec8fae2b0392ba662d003cfdf7e18fa8f07f08d5440d3232f4c399bdfc9e"
 
-  url "https://github.com/dcervelli/gamut/releases/download/v#{version}/Gamut-#{version}-arm64.zip"
+  url "https://github.com/Brucelaw0327/gamut/releases/download/v#{version}/Gamut-#{version}-arm64.zip"
   name "Gamut"
   desc "GPU image viewer with color management for photographs, measurements and HDR"
-  homepage "https://github.com/dcervelli/gamut"
+  homepage "https://github.com/Brucelaw0327/gamut"
 
   livecheck do
     url :url

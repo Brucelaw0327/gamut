@@ -8,8 +8,8 @@ edition = "2024"
 # honest.
 rust-version = "1.95"
 description = "A GPU image viewer with real color management, for photographs, measurement data and HDR"
-repository = "https://github.com/dcervelli/gamut"
-homepage = "https://github.com/dcervelli/gamut"
+repository = "https://github.com/Brucelaw0327/gamut"
+homepage = "https://github.com/Brucelaw0327/gamut"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 keywords = ["image", "viewer", "hdr", "color-management", "wgpu"]

@@ -117,8 +117,8 @@ belong to other sources and are left alone.
 ## The tap
 
 Homebrew reads a cask from a tap, a repository of its own that
-`brew install --cask dcervelli/gamut/gamut` finds by name: `dcervelli/gamut`
-is short for `github.com/dcervelli/homebrew-gamut`. The cask is edited
+`brew install --cask Brucelaw0327/gamut/gamut` finds by name: `Brucelaw0327/gamut`
+is short for `github.com/Brucelaw0327/homebrew-gamut`. The cask is edited
 here, beside the PKGBUILD, where the release scripts and the tests reach it,
 and the tap holds a copy in `Casks/gamut.rb`, which `bin/pkgbuild-sha`
 makes once the cask points at the release's zip (below). It is committed

@@ -29,7 +29,7 @@ An image viewer serves many audiences: photographer, data scientist, programmer,
 gamut is packaged for Arch. The PKGBUILD builds the latest release:
 
 ```sh
-git clone https://github.com/dcervelli/gamut.git
+git clone https://github.com/Brucelaw0327/gamut.git
 cd gamut/packaging && makepkg -si
 ```
 
@@ -62,7 +62,7 @@ Folders still open in your file manager; `gamut <folder>` from a terminal views 
 A gamut build is packaged for Homebrew.
 
 ```sh
-brew install --cask dcervelli/gamut/gamut
+brew install --cask Brucelaw0327/gamut/gamut
 ```
 
 This installs the `gamut` command and `Gamut.app`. You can then use Finder to send images to gamut or associate certain file types with gamut.
