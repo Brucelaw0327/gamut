@@ -160,24 +160,37 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 // What shows through wherever the image is transparent. The squares are laid
 // out on the surface rather than on the image, so panning slides the image
 // over a pattern that stays put instead of dragging it along.
+//
+// Unrolled over the three regions on purpose: a `for` loop indexing
+// `params.regions[index]` with a variable index ran the GPU channel into a
+// fault (and cost ~1 s of GPU time per frame before that) on the
+// NullMoth/NVK stack this machine uses. Keep the indices constant.
+fn checker_at(point: vec2<f32>) -> vec3<f32> {
+    let cell = vec2<i32>(floor(point / params.checker));
+    if ((cell.x + cell.y) & 1) == 1 {
+        return params.alternate.rgb;
+    }
+    return params.base.rgb;
+}
+
+fn covers(point: vec2<f32>, region: vec4<f32>) -> bool {
+    return all(point >= region.xy) && all(point < region.zw);
+}
+
 fn backdrop(point: vec2<f32>) -> vec3<f32> {
     // A guard on the division below, not a case that arises: the caller sends
     // at least one pixel.
     if params.checker <= 0.0 {
         return params.base.rgb;
     }
-    for (var index = 0u; index < 3u; index = index + 1u) {
-        let region = params.regions[index];
-        if all(point >= region.xy) && all(point < region.zw) {
-            if index == 2u && distance(point, params.glass.xy) > params.glass.z {
-                continue;
-            }
-            let cell = vec2<i32>(floor(point / params.checker));
-            if ((cell.x + cell.y) & 1) == 1 {
-                return params.alternate.rgb;
-            }
-            return params.base.rgb;
-        }
+    if covers(point, params.regions[0]) {
+        return checker_at(point);
+    }
+    if covers(point, params.regions[1]) {
+        return checker_at(point);
+    }
+    if covers(point, params.regions[2]) && distance(point, params.glass.xy) <= params.glass.z {
+        return checker_at(point);
     }
     return params.base.rgb;
 }
