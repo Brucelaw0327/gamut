@@ -7,7 +7,7 @@
 # the release's zip exists, and copies this file into the tap,
 # dcervelli/homebrew-gamut, as Casks/gamut.rb. Edit it here.
 cask "gamut" do
-  version "0.14.2"
+  version "0.15.0"
   sha256 "8b73ec8fae2b0392ba662d003cfdf7e18fa8f07f08d5440d3232f4c399bdfc9e"
 
   url "https://github.com/Brucelaw0327/gamut/releases/download/v#{version}/Gamut-#{version}-arm64.zip"
