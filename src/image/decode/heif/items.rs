@@ -10,14 +10,14 @@
 //! that structure alone, as `libheif` does before it decodes anything,
 //! seeking past the boxes around it.
 //!
-//! [`super::tmap`] finds the ISO 21496-1 item through it. A Mac reads the
-//! pixels through ImageIO, which says nothing of the rest, so it reads the
-//! rest here: the picture's size once cropped and turned, its color, its
-//! channels, the EXIF and XMP payloads the picture carries, and the XMP of
-//! its depth image.
+//! [`super::tmap`] finds the ISO 21496-1 item through it. A Mac's ImageIO
+//! reader, kept in the tests, reads the rest here: the picture's size once
+//! cropped and turned, its color, its channels, the EXIF and XMP payloads
+//! the picture carries, and the XMP of its depth image.
 
-// Everywhere but a Mac, only the `tmap` walk reads these tables.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+// Outside the tests only the `tmap` walk reads these tables; the rest is
+// the ImageIO reader's, and it is kept for the tests alone.
+#![cfg_attr(not(test), allow(dead_code))]
 
 use std::collections::HashMap;
 use std::io::SeekFrom;
